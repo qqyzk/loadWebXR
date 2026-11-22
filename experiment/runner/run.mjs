@@ -68,6 +68,7 @@ const DEFAULTS = {
   maxTemp: 38,
   chrome: DEFAULT_CHROME,
   headful: false,
+  trace: false,
   dryRun: false
 };
 
@@ -169,6 +170,17 @@ async function runOnce (tab, cdp, page, opts, url) {
     }
 
     await tab.click('#ttff-start-button');
+    if (opts.trace) {
+      // Trace the 2 s after the first complete frame (a full-run trace is too big for the phone).
+      await tab.waitForFunction(() => window.__exp.ttffEndTime !== null, { timeout, polling: 20 });
+      await tab.tracing.start({
+        path: opts.traceFile,
+        categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute',
+          'disabled-by-default-v8.cpu_profiler', 'gpu']
+      });
+      await sleep(2000);
+      await tab.tracing.stop();
+    }
     await tab.waitForFunction(() => window.__exp.done, { timeout, polling: 250 });
     const exp = await tab.evaluate(() => window.__exp);
     return { exp, consoleErrors };
@@ -245,6 +257,8 @@ async function main () {
       };
       const label = `[${i + 1}/${todo.length}] round ${round} ${page.app}/${page.config}`;
       try {
+        opts.traceFile = file.replace(/\.json$/, '.trace.json');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
         const { exp, consoleErrors } = await runOnce(tab, cdp, page, opts, url);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, JSON.stringify({ meta, consoleErrors, exp }) + '\n');
