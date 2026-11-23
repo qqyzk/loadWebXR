@@ -105,15 +105,16 @@ export async function openBrowser ({ target, port, chrome, headful, viewport }) 
   adb(`reverse tcp:${port} tcp:${port}`);
   try { adb('shell svc power stayon usb'); } catch { /* optional */ }
   for (let attempt = 1; ; attempt++) {
+    bringChromeToFront();
+    await new Promise(r => setTimeout(r, 2000));
     try {
       const browser = await withTimeout(
         puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null }), 60000, 'connecting to Chrome');
       console.log(`[browser] connected to ${await browser.version()} on the phone`);
       return browser;
     } catch (err) {
-      if (attempt >= 3) { throw err; }
+      if (attempt >= 5) { throw err; }
       console.log(`[browser] ${err.message}; retrying`);
-      bringChromeToFront();
     }
   }
 }

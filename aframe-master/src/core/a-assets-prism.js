@@ -110,11 +110,29 @@ class AAssets extends ANode {
     this.gpuPrepare = this.getAttribute('gpu-prepare') === 'on';
     if (this.getAttribute('task-log') === 'on') { this.taskLog = window.__prismTaskLog = []; }
     await this.loadFirstPriority();
-    // Some P1 models are not drawn in the first frame (outside the initial view
-    // or hidden at start), so their GPU work would hit a later frame; prepare all
-    // P1 models before the first frame, while the loading screen is still shown.
+    // Prepare P1 GPU resources before the first frame so the first frame is
+    // smooth, but only for models visible in the initial view. P1 models
+    // outside the initial frustum (e.g. floor below the camera, lamps behind)
+    // are queued as budgeted tasks: they do not delay the first frame and give
+    // the scheduler heavy work to spread across the loading phase.
     if (this.gpuPrepare) {
-      this.p1Models.forEach((model) => this.prepareNow(model));
+      const scene = this.parentNode;
+      const cam = scene.camera;
+      let frustum = null;
+      if (cam && cam.projectionMatrix && cam.matrixWorld) {
+        cam.updateMatrixWorld(true);
+        frustum = new THREE.Frustum().setFromProjectionMatrix(
+          new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      }
+      this.p1Models.forEach((model) => {
+        if (!frustum) { this.prepareNow(model); return; }
+        const box = new THREE.Box3().setFromObject(model);
+        if (box.isEmpty() || frustum.intersectsBox(box)) {
+          this.prepareNow(model);
+        } else {
+          this.queueGpuPrepare(model);
+        }
+      });
     }
     this.firstPriorityDone = true;
     this.parentNode.emit('firstloaded');
