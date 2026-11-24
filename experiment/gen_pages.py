@@ -54,6 +54,9 @@ APPS = {
     "tale": {"dir": "EllieTale-WebXR-main", "entry": "index.html", "scene": "html/Beach.html", "lib": "lib"},
     "hallo": {"dir": "hallovreen-master", "entry": "index.html", "scene": "index.html", "lib": "mylib"},
     "mus": {"dir": "Virtual-Reality-Museum-master", "entry": "index.html", "scene": "index.html", "lib": "mylib"},
+    # Controlled workload from make_heavy_mus.py (same chunk plan as mus); skipped until built.
+    "musheavy": {"dir": "Virtual-Reality-Museum-heavy", "entry": "index.html", "scene": "index.html", "lib": "mylib",
+                 "chunk_app": "mus", "optional": True},
 }
 
 # Chunk profiles 4g_20/30/50 are the paper's #120/#130/#150 (Pixel 6, Fast 4G);
@@ -63,7 +66,7 @@ PROFILES = ["4g_20", "4g_30", "4g_50"]
 # Chunk profile used by the follow-up experiments (levels, stress): the best
 # configuration per application in the paper (Table chunk-maxft). Update it after
 # the main session if the rerun selects a different one, then regenerate.
-BEST_PROFILE = {"tale": "4g_50", "hallo": "4g_30", "mus": "4g_20"}
+BEST_PROFILE = {"tale": "4g_50", "hallo": "4g_30", "mus": "4g_20", "musheavy": "4g_20"}
 
 MOTIONS = {
     "static": None,
@@ -271,6 +274,8 @@ def generated_files(app_root: Path, spec: dict):
 def clean() -> None:
     for spec in APPS.values():
         app_root = REALCASE / spec["dir"]
+        if not app_root.is_dir():
+            continue
         for path in generated_files(app_root, spec):
             if path.is_file():
                 path.unlink()
@@ -289,6 +294,8 @@ def generate() -> None:
 
     # Old generated pages may belong to configurations that no longer exist.
     for spec in APPS.values():
+        if not (REALCASE / spec["dir"]).is_dir():
+            continue
         for path in (REALCASE / spec["dir"]).rglob(f"*{GEN_MARK}*.html"):
             path.unlink()
 
@@ -296,6 +303,8 @@ def generate() -> None:
     skipped = []
     for app, spec in APPS.items():
         app_root = REALCASE / spec["dir"]
+        if spec.get("optional") and not app_root.is_dir():
+            continue
         entry_src = (app_root / spec["entry"]).read_text(encoding="utf-8")
         scene_src = (app_root / spec["scene"]).read_text(encoding="utf-8")
         separate_scene = spec["scene"] != spec["entry"]
@@ -332,7 +341,7 @@ def generate() -> None:
                 skipped.append(where)
                 continue
 
-            counts = load_chunk_counts(app, cfg["chunk"]) if cfg["chunk"] else {}
+            counts = load_chunk_counts(spec.get("chunk_app", app), cfg["chunk"]) if cfg["chunk"] else {}
             priorities = level_map(probe, cfg["levels"]) if cfg["levels"] != 3 else None
             via_ranks = {a["id"]: a["viaRank"] for a in probe["assets"] if a.get("viaRank")} if cfg["via"] else None
             scene = patch_scene(scene_src, cfg, counts, priorities, via_ranks, app_root, where)
