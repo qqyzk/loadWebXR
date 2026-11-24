@@ -124,10 +124,11 @@ class AAssets extends ANode {
     const budgetOff = this.getAttribute('frame-budget') === 'off';
     this.parentNode.addEventListener('render', async function (event) {
       const startTime = event.detail;
+      self.prepareSceneResources();
       if(!self.allTasksDone || self.gpuQueue.length){
         if (budgetOff) {
-          if (!self.unbudgetedLoopStarted) {
-            self.unbudgetedLoopStarted = true;
+          // One loop at a time; restart it if GPU tasks arrive after it finished.
+          if (!self.activeLoops) {
             self.doTasks(startTime, Infinity);
           }
         } else {
@@ -622,6 +623,54 @@ class AAssets extends ANode {
     }
     const t1 = performance.now();
     this.logTask(-1, 'gpu-p1', model.name || '', t0, t1, t1);
+  }
+
+  // Cube maps created by application components do not go through <a-assets>,
+  // so they would be decoded, uploaded and compiled in the frame in which their
+  // object first becomes visible. Find them once the scene is running.
+  prepareSceneResources () {
+    if (!this.gpuPrepare || this.sceneResourcesScanned) { return; }
+    this.sceneResourcesScanned = true;
+    const cubes = new Map();
+    this.parentNode.object3D.traverse((node) => {
+      if (!node.material) { return; }
+      (Array.isArray(node.material) ? node.material : [node.material]).forEach((material) => {
+        Object.keys(material).forEach((prop) => {
+          const texture = material[prop];
+          if (texture && texture.isCubeTexture && !cubes.has(texture)) { cubes.set(texture, node); }
+        });
+      });
+    });
+    cubes.forEach((owner, texture) => this.prepareCubeTexture(texture, owner));
+  }
+
+  // Decode the six faces one per frame, then queue the upload and the shader
+  // compilation as budgeted tasks.
+  async prepareCubeTexture (texture, owner) {
+    while (texture.version === 0) { await this.delay(100); }
+    const uploaded = () => this.parentNode.renderer.properties.get(texture).__version === texture.version;
+    if (uploaded()) { return; }
+    try {
+      const bitmaps = [];
+      for (const image of texture.image) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const t0 = performance.now();
+        const pending = createImageBitmap(image, {
+          premultiplyAlpha: 'none',
+          colorSpaceConversion: 'none'
+        });
+        const tSync = performance.now();
+        bitmaps.push(await pending);
+        this.logTask(t0, 'gpu-cube-decode', texture.uuid.slice(0, 8), t0, tSync, performance.now());
+      }
+      if (uploaded()) { return; }
+      texture.image = bitmaps;
+      texture.needsUpdate = true;
+    } catch (error) {
+      warn('cube map decode failed: ' + (error && error.message));
+    }
+    this.gpuQueue.push({ type: 'texture', texture });
+    this.gpuQueue.push({ type: 'compile', model: owner });
   }
 
   modelTextures (model) {
