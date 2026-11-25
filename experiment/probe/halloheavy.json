@@ -1,0 +1,631 @@
+{
+  "app": "halloheavy",
+  "probedAt": "2026-11-25T14:59:00.144Z",
+  "emulatedViewport": {
+    "width": 411,
+    "height": 788,
+    "deviceScaleFactor": 2.625,
+    "isMobile": true,
+    "hasTouch": true
+  },
+  "camera": {
+    "position": [
+      0,
+      1.6,
+      0
+    ],
+    "direction": [
+      0,
+      0,
+      -1
+    ],
+    "fov": 80,
+    "aspect": 0.5215736040609137,
+    "near": 0.005,
+    "far": 10000
+  },
+  "viewport": [
+    411,
+    788
+  ],
+  "assets": [
+    {
+      "id": "skeleton",
+      "src": "models/skeleton.gltf",
+      "priority": 2,
+      "entities": 1,
+      "viaScore": 2.977066808453898,
+      "angle": 0.9770668084538977,
+      "inFrustum": false,
+      "viaRank": 8
+    },
+    {
+      "id": "village",
+      "src": "models/village.gltf",
+      "priority": 1,
+      "entities": 1,
+      "viaScore": 1.5635080169615774,
+      "angle": 1.5635080169615774,
+      "inFrustum": true,
+      "viaRank": 4
+    },
+    {
+      "id": "village_trees_outer",
+      "src": "models/village_trees_outer.gltf",
+      "priority": 1,
+      "entities": 1,
+      "viaScore": 1.245712533491598,
+      "angle": 1.245712533491598,
+      "inFrustum": true,
+      "viaRank": 3
+    },
+    {
+      "id": "village_trees_middle",
+      "src": "models/village_trees_middle.gltf",
+      "priority": 1,
+      "entities": 1,
+      "viaScore": 1.1085930044663574,
+      "angle": 1.1085930044663574,
+      "inFrustum": true,
+      "viaRank": 1
+    },
+    {
+      "id": "village_trees_inner",
+      "src": "models/village_trees_inner.gltf",
+      "priority": 1,
+      "entities": 1,
+      "viaScore": 1.213760026648915,
+      "angle": 1.213760026648915,
+      "inFrustum": true,
+      "viaRank": 2
+    },
+    {
+      "id": "zombi",
+      "src": "models/zombi.gltf",
+      "priority": 1,
+      "entities": 1,
+      "viaScore": 2.599844631537681,
+      "angle": 0.5998446315376808,
+      "inFrustum": false,
+      "viaRank": 5
+    },
+    {
+      "id": "werewolf",
+      "src": "models/werewolf.gltf",
+      "priority": 1,
+      "entities": 1,
+      "viaScore": 2.9638301478810614,
+      "angle": 0.9638301478810612,
+      "inFrustum": false,
+      "viaRank": 7
+    },
+    {
+      "id": "witch",
+      "src": "models/witch.gltf",
+      "priority": 2,
+      "entities": 1,
+      "viaScore": 3.941429306129536,
+      "angle": 1.9414293061295358,
+      "inFrustum": false,
+      "viaRank": 12
+    },
+    {
+      "id": "vampire",
+      "src": "models/vampire.gltf",
+      "priority": 2,
+      "entities": 1,
+      "viaScore": 4.140914223138352,
+      "angle": 2.140914223138352,
+      "inFrustum": false,
+      "viaRank": 13
+    },
+    {
+      "id": "pumpkin_happy",
+      "src": "models/pumpkin_happy.gltf",
+      "priority": 2,
+      "entities": 1,
+      "viaScore": 2.9506633398604567,
+      "angle": 0.9506633398604566,
+      "inFrustum": false,
+      "viaRank": 6
+    },
+    {
+      "id": "pumpkin_evil",
+      "src": "models/pumpkin_evil.gltf",
+      "priority": 2,
+      "entities": 1,
+      "viaScore": 3.2343672015237184,
+      "angle": 1.2343672015237184,
+      "inFrustum": false,
+      "viaRank": 9
+    },
+    {
+      "id": "hand",
+      "src": "models/hand.gltf",
+      "priority": 2,
+      "entities": 1,
+      "viaScore": 4.556608006281435,
+      "angle": 2.5566080062814343,
+      "inFrustum": false,
+      "viaRank": 14
+    },
+    {
+      "id": "feet",
+      "src": "models/feet.gltf",
+      "priority": 2,
+      "entities": 1,
+      "viaScore": 3.3556832806815677,
+      "angle": 1.3556832806815675,
+      "inFrustum": false,
+      "viaRank": 10
+    },
+    {
+      "id": "bat",
+      "src": "models/bat.gltf",
+      "priority": 1,
+      "entities": 1,
+      "viaScore": 3.6745475842008704,
+      "angle": 1.6745475842008704,
+      "inFrustum": false,
+      "viaRank": 11
+    },
+    {
+      "id": "bgsound",
+      "src": "sounds/bgsound.ogg",
+      "priority": 2,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "batSound",
+      "src": "sounds/individual/bat.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "feetSound",
+      "src": "sounds/individual/feet.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "handSound",
+      "src": "sounds/individual/hand.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "pumpkinLaughSound",
+      "src": "sounds/individual/pumpkin_laugh.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "skeletonSound",
+      "src": "sounds/individual/skeleton.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "vampireSound",
+      "src": "sounds/individual/vampire.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "werewolfSound",
+      "src": "sounds/individual/werewolf.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "witchLaughSound",
+      "src": "sounds/individual/witch_laugh.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    },
+    {
+      "id": "zombiSound",
+      "src": "sounds/individual/zombi.ogg",
+      "priority": 3,
+      "entities": 0,
+      "viaScore": null,
+      "angle": null,
+      "inFrustum": null
+    }
+  ],
+  "entities": [
+    {
+      "key": "village_trees_outer#1",
+      "asset": "village_trees_outer",
+      "visibleAttr": null,
+      "hasMesh": true,
+      "min": [
+        -46.072943729891044,
+        -13.468360187455122,
+        -42.23481642915881
+      ],
+      "max": [
+        38.725746616812685,
+        23.18796496642804,
+        38.92414399906701
+      ],
+      "center": [
+        -3.6735985565391793,
+        4.859802389486459,
+        -1.6553362150458995
+      ],
+      "distance": 5.182834741524261,
+      "angle": 1.245712533491598,
+      "inFrustum": true,
+      "viaScore": 1.245712533491598
+    },
+    {
+      "key": "village_trees_middle#1",
+      "asset": "village_trees_middle",
+      "visibleAttr": null,
+      "hasMesh": true,
+      "min": [
+        -30.323695603913208,
+        -9.236024724972342,
+        -29.555951731410676
+      ],
+      "max": [
+        26.342657518094217,
+        19.154339556917826,
+        25.665414013889656
+      ],
+      "center": [
+        -1.9905190429094954,
+        4.959157415972742,
+        -1.9452688587605103
+      ],
+      "distance": 4.3623589419410935,
+      "angle": 1.1085930044663574,
+      "inFrustum": true,
+      "viaScore": 1.1085930044663574
+    },
+    {
+      "key": "village_trees_inner#1",
+      "asset": "village_trees_inner",
+      "visibleAttr": null,
+      "hasMesh": true,
+      "min": [
+        -25.469738560029114,
+        -9.076858498438645,
+        -23.732141847173022
+      ],
+      "max": [
+        21.928298632434313,
+        17.84403643785825,
+        21.270888966865247
+      ],
+      "center": [
+        -1.7707199637974007,
+        4.383588969709803,
+        -1.2306264401538876
+      ],
+      "distance": 3.5211160414968687,
+      "angle": 1.213760026648915,
+      "inFrustum": true,
+      "viaScore": 1.213760026648915
+    },
+    {
+      "key": "village#1",
+      "asset": "village",
+      "visibleAttr": null,
+      "hasMesh": true,
+      "min": [
+        -62.02789317463106,
+        -8.62812592288492,
+        -62.69800072545709
+      ],
+      "max": [
+        63.18482781814123,
+        46.045680781362535,
+        62.44846565678364
+      ],
+      "center": [
+        0.5784673217550846,
+        18.708777429238808,
+        -0.12476753433672627
+      ],
+      "distance": 17.11900863085226,
+      "angle": 1.5635080169615774,
+      "inFrustum": true,
+      "viaScore": 1.5635080169615774
+    },
+    {
+      "key": "skeleton#1",
+      "asset": "skeleton",
+      "visibleAttr": null,
+      "hasMesh": true,
+      "min": [
+        5.7041445228361685,
+        0.7848251895990842,
+        -4.792293993640294
+      ],
+      "max": [
+        6.799885160986856,
+        2.992777114314677,
+        -3.6565590905995875
+      ],
+      "center": [
+        6.252014841911512,
+        1.8888011519568806,
+        -4.224426542119941
+      ],
+      "distance": 7.550951946517796,
+      "angle": 0.9770668084538977,
+      "inFrustum": false,
+      "viaScore": 2.977066808453898
+    },
+    {
+      "key": "zombi#1",
+      "asset": "zombi",
+      "visibleAttr": null,
+      "hasMesh": true,
+      "min": [
+        -6.153790209327147,
+        0.6476191109783758,
+        -8.52603720259848
+      ],
+      "max": [
+        -4.488681011497068,
+        2.840949789350028,
+        -7.0409267089073495
+      ],
+      "center": [
+        -5.321235610412107,
+        1.7442844501642019,
+        -7.783481955752915
+      ],
+      "distance": 9.429684924726187,
+      "angle": 0.5998446315376808,
+      "inFrustum": false,
+      "viaScore": 2.599844631537681
+    },
+    {
+      "key": "pumpkin_happy#1",
+      "asset": "pumpkin_happy",
+      "visibleAttr": "true",
+      "hasMesh": true,
+      "min": [
+        -7.048735141814858,
+        -0.025884250904553915,
+        -5.39145305992345
+      ],
+      "max": [
+        -4.985108793806779,
+        1.1196792227272587,
+        -3.332662902870161
+      ],
+      "center": [
+        -6.016921967810818,
+        0.5468974859113525,
+        -4.362057981396806
+      ],
+      "distance": 7.505992586258783,
+      "angle": 0.9506633398604566,
+      "inFrustum": false,
+      "viaScore": 2.9506633398604567
+    },
+    {
+      "key": "pumpkin_evil#1",
+      "asset": "pumpkin_evil",
+      "visibleAttr": "true",
+      "hasMesh": true,
+      "min": [
+        -7.0344531274024416,
+        -10.001913225610085,
+        -5.426046271981683
+      ],
+      "max": [
+        -4.971596611823393,
+        -8.865937113761902,
+        -3.359867635311944
+      ],
+      "center": [
+        -6.003024869612917,
+        -9.433925169685994,
+        -4.392956953646813
+      ],
+      "distance": 13.307211692612961,
+      "angle": 1.2343672015237184,
+      "inFrustum": false,
+      "viaScore": 3.2343672015237184
+    },
+    {
+      "key": "hand#1",
+      "asset": "hand",
+      "visibleAttr": "true",
+      "hasMesh": true,
+      "min": [
+        -3.240067749747109,
+        -0.9661503750776065,
+        3.5909906443451476
+      ],
+      "max": [
+        -1.4434008489393013,
+        0.20757278718754743,
+        5.667894562855874
+      ],
+      "center": [
+        -2.341734299343205,
+        -0.3792887939450295,
+        4.629442603600511
+      ],
+      "distance": 5.552750892898786,
+      "angle": 2.5566080062814343,
+      "inFrustum": false,
+      "viaScore": 4.556608006281435
+    },
+    {
+      "key": "feet#1",
+      "asset": "feet",
+      "visibleAttr": "true",
+      "hasMesh": true,
+      "min": [
+        -7.007462993525754,
+        -0.16386715526252826,
+        -2.0354381349460304
+      ],
+      "max": [
+        -4.096744314313038,
+        1.7020138896795287,
+        -0.4177812822337167
+      ],
+      "center": [
+        -5.552103653919396,
+        0.7690733672085002,
+        -1.2266097085898735
+      ],
+      "distance": 5.746378462140678,
+      "angle": 1.3556832806815675,
+      "inFrustum": false,
+      "viaScore": 3.3556832806815677
+    },
+    {
+      "key": "vampire#1",
+      "asset": "vampire",
+      "visibleAttr": "true",
+      "hasMesh": true,
+      "min": [
+        -7.577781445991395,
+        -0.027715442340362363,
+        1.1455710009388387
+      ],
+      "max": [
+        -1.997646392302935,
+        2.1554396076860134,
+        5.03194235589424
+      ],
+      "center": [
+        -4.787713919147165,
+        1.0638620826728256,
+        3.0887566784165394
+      ],
+      "distance": 5.722767359980152,
+      "angle": 2.140914223138352,
+      "inFrustum": false,
+      "viaScore": 4.140914223138352
+    },
+    {
+      "key": "werewolf#1",
+      "asset": "werewolf",
+      "visibleAttr": "true",
+      "hasMesh": true,
+      "min": [
+        -11.159881825845114,
+        10.169907920005656,
+        -11.150289924239976
+      ],
+      "max": [
+        -7.892683683119957,
+        12.587813334261096,
+        -7.8099045787415
+      ],
+      "center": [
+        -9.526282754482535,
+        11.378860627133376,
+        -9.480097251490738
+      ],
+      "distance": 16.62072267324658,
+      "angle": 0.9638301478810612,
+      "inFrustum": false,
+      "viaScore": 2.9638301478810614
+    },
+    {
+      "key": "witch#1",
+      "asset": "witch",
+      "visibleAttr": null,
+      "hasMesh": true,
+      "min": [
+        -16.77736478203634,
+        10.171751241918331,
+        5.15962252882693
+      ],
+      "max": [
+        -14.13577349379063,
+        13.178357291773601,
+        9.179610752533875
+      ],
+      "center": [
+        -15.456569137913485,
+        11.675054266845965,
+        7.1696166406804025
+      ],
+      "distance": 19.794333804634903,
+      "angle": 1.9414293061295358,
+      "inFrustum": false,
+      "viaScore": 3.941429306129536
+    },
+    {
+      "key": "bat#1",
+      "asset": "bat",
+      "visibleAttr": "true",
+      "hasMesh": true,
+      "min": [
+        2.7574141433166486,
+        -0.047621870055665205,
+        -2.762295937308507
+      ],
+      "max": [
+        7.467283865408732,
+        5.624332058109124,
+        3.8553282198724492
+      ],
+      "center": [
+        5.112349004362691,
+        2.788355094026729,
+        0.546516141281971
+      ],
+      "distance": 5.277023788518411,
+      "angle": 1.6745475842008704,
+      "inFrustum": false,
+      "viaScore": 3.6745475842008704
+    }
+  ],
+  "viaOrder": [
+    "village_trees_middle",
+    "village_trees_inner",
+    "village_trees_outer",
+    "village",
+    "zombi",
+    "pumpkin_happy",
+    "werewolf",
+    "skeleton",
+    "pumpkin_evil",
+    "feet",
+    "bat",
+    "witch",
+    "vampire",
+    "hand"
+  ]
+}

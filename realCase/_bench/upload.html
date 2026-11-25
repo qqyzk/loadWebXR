@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../Virtual-Reality-Museum-master/mylib/my-aframe-baseline.js"></script></head>
+<body style="margin:0;background:#000"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas>
+<script>
+// Main-thread time of renderer.initTexture for the remade museum's textures,
+// decoded the way GLTFLoader does it (ImageBitmapLoader, flipY false).
+const THREE = AFRAME.THREE;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+async function cost (url) {
+  const runs = [];
+  for (let i = 0; i < 5; i++) {
+    const bitmap = await loader.loadAsync(url + '?r=' + Math.random());
+    const tex = new THREE.Texture(bitmap); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearMipmapLinearFilter; tex.needsUpdate = true;
+    await frame();
+    const t0 = performance.now(); renderer.initTexture(tex); runs.push(performance.now() - t0);
+    await frame(); tex.dispose(); bitmap.close && bitmap.close(); await frame();
+  }
+  runs.sort((a, b) => a - b);
+  return { url: url.split('/').slice(-2).join('/'), median: +runs[2].toFixed(1), max: +runs[4].toFixed(1) };
+}
+window.run = async (urls) => { const out = []; for (const u of urls) out.push(await cost(u)); return out; };
+window.ready = true;
+</script></body></html>

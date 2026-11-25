@@ -1,0 +1,45 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script src="../hallovreen-master/mylib/my-aframe-prism.js"></script></head>
+<body style="margin:0"><canvas id="c" width="320" height="320"></canvas>
+<script>
+// Original model vs its chunks combined by the loader's own combineChunks():
+// for every clip and several times, render both from the same camera.
+const THREE = AFRAME.THREE;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), preserveDrawingBuffer: true });
+renderer.setSize(320, 320, false);
+const loader = new THREE.GLTFLoader();
+const load = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+const combine = customElements.get('a-assets').prototype.combineChunks;
+async function view (root, clips, clip, t) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x808080); scene.add(new THREE.AmbientLight(0xffffff, 2)); scene.add(root);
+  const mixer = new THREE.AnimationMixer(root);
+  if (clip !== null) { mixer.clipAction(clips[clip]).play(); mixer.setTime(t); }
+  root.updateMatrixWorld(true);
+  return { scene, mixer };
+}
+window.run = async (model, chunkDir, n) => {
+  const orig = await load(model);
+  const parts = {}; for (let i = 1; i <= n; i++) parts[i] = await load(`${chunkDir}/model_chunk_${i}.gltf`);
+  const combined = combine.call({ loadedChunks: { k: parts }, shareChunkTextures () {} }, 'k', n);
+  const clips = orig.animations; const out = [];
+  const cases = clips.length ? clips.flatMap((c, i) => [0, 0.37, 0.81].map((f) => [i, f * Math.max(c.duration, 0.01)])) : [[null, 0]];
+  // frame the camera on the original's rest pose
+  const box = new THREE.Box3().setFromObject(orig.scene, true); const c = box.getCenter(new THREE.Vector3()); const size = box.getSize(new THREE.Vector3()).length();
+  const cam = new THREE.PerspectiveCamera(40, 1, size / 100, size * 10); cam.position.copy(c).add(new THREE.Vector3(size * 0.4, size * 0.3, size * 1.4)); cam.lookAt(c); cam.updateMatrixWorld(true);
+  const shot = () => { const gl = renderer.getContext(); const px = new Uint8Array(320 * 320 * 4); gl.readPixels(0, 0, 320, 320, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+  for (const [ci, t] of cases) {
+    const a = await view(orig.scene, clips, ci, t); renderer.render(a.scene, cam); const pa = shot();
+    const b = await view(combined, clips.length ? combined.animations : [], ci, t); renderer.render(b.scene, cam); const pb = shot();
+    let sum = 0, big = 0, fg = 0;
+    for (let i = 0; i < pa.length; i += 4) {
+      const d = Math.max(Math.abs(pa[i] - pb[i]), Math.abs(pa[i + 1] - pb[i + 1]), Math.abs(pa[i + 2] - pb[i + 2]));
+      sum += d; if (d > 30) big++; if (Math.abs(pa[i] - 128) > 8 || Math.abs(pa[i + 1] - 128) > 8) fg++;
+    }
+    a.mixer.stopAllAction(); b.mixer.stopAllAction();
+    out.push({ clip: ci === null ? '-' : clips[ci].name, t: +t.toFixed(2), fgPct: +(fg / 1024).toFixed(1), meanDiff: +(sum / (320 * 320)).toFixed(2), bigPct: +(big / 1024).toFixed(2) });
+  }
+  let meshes = 0; combined.traverse((o) => { if (o.isMesh) meshes++; });
+  return { clips: clips.length, combinedClips: (combined.animations || []).length, meshes, cases: out };
+};
+window.ready = true;
+</script></body></html>

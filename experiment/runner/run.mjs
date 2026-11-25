@@ -157,7 +157,7 @@ async function runOnce (tab, cdp, page, opts, url) {
     const timeout = opts.timeout * 1000;
     await tab.goto(url, { waitUntil: 'load', timeout });
     // tale fetches its scene (html/Beach*.html) on page load; wait for it.
-    const waitScene = page.app === 'tale' && page.set !== 'stages';
+    const waitScene = page.app.startsWith('tale') && page.set !== 'stages';
     await tab.waitForFunction(
       (waitScene) => window.__exp && window.__exp.ready &&
         (!waitScene || (window.gameHTMLFile && window.gameHTMLFile.environment)),

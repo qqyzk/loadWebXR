@@ -520,12 +520,15 @@ class AAssets extends ANode {
       const resourcePath = task.chunkBasePath || '';
       task.loader.parse(chunkData, resourcePath, (gltfModel) => {
         // 存储加载的分块模型
-        this.storeLoadedChunk(task.baseSrc, task.chunkIndex, gltfModel);
+        // Parsed chunks are kept per entity: several entities may use the same
+        // model, and each needs its own combined copy.
+        const modelKey = task.baseSrc + '|' + task.el.object3D.uuid;
+        this.storeLoadedChunk(modelKey, task.chunkIndex, gltfModel);
         
         // 检查是否所有分块都加载完成
-        if (this.areAllChunksLoaded(task.baseSrc, task.totalChunks)) {
+        if (this.areAllChunksLoaded(modelKey, task.totalChunks)) {
           // 组装完整模型
-          const combinedModel = this.combineChunks(task.baseSrc, task.totalChunks);
+          const combinedModel = this.combineChunks(modelKey, task.totalChunks);
           
           // 设置到元素上（只在最后一个分块完成时）
           task.theself.model = combinedModel;
@@ -572,16 +575,44 @@ class AAssets extends ANode {
     const firstChunk = chunks[1];
     const combinedScene = firstChunk.scene || firstChunk.scenes[0];
     
-    // 将其他分块的内容添加到基础场景中（移动节点而非 clone，以保留 SkinnedMesh 与骨骼的引用，避免 matrixWorld 未更新导致 applyBoneTransform 报错）
+    // Chunks that keep the model's node hierarchy (same node names in every
+    // chunk): attach each mesh of chunks 2..n to the node of the same name in
+    // chunk 1, keeping its transform relative to that node, and bind skinned
+    // meshes to chunk 1's bones, so that the animations of chunk 1 drive every
+    // piece. Chunks without matching names (flattened chunks) are moved as before.
+    const named = new Map();
+    combinedScene.traverse((node) => { if (node.name && !named.has(node.name)) { named.set(node.name, node); } });
+    combinedScene.updateMatrixWorld(true);
+    const relative = new THREE.Matrix4();
     for (let i = 2; i <= totalChunks; i++) {
       const chunk = chunks[i];
       const chunkScene = chunk.scene || chunk.scenes[0];
-      
-      if (chunkScene) {
+      if (!chunkScene) { continue; }
+      chunkScene.updateMatrixWorld(true);
+      const meshes = [];
+      chunkScene.traverse((node) => { if (node.isMesh) { meshes.push(node); } });
+      const matched = meshes.length && meshes.every((mesh) => {
+        for (let a = mesh; a && a !== chunkScene; a = a.parent) { if (named.has(a.name)) { return true; } }
+        return false;
+      });
+      if (!matched) {
         while (chunkScene.children.length > 0) {
           combinedScene.add(chunkScene.children[0]);
         }
+        continue;
       }
+      meshes.forEach((mesh) => {
+        let anchor = mesh;
+        while (!named.has(anchor.name)) { anchor = anchor.parent; }
+        const target = named.get(anchor.name);
+        relative.copy(anchor.matrixWorld).invert().multiply(mesh.matrixWorld);
+        target.add(mesh);
+        relative.decompose(mesh.position, mesh.quaternion, mesh.scale);
+        if (mesh.isSkinnedMesh && mesh.skeleton) {
+          const bones = mesh.skeleton.bones.map((bone) => named.get(bone.name) || bone);
+          mesh.bind(new THREE.Skeleton(bones, mesh.skeleton.boneInverses), mesh.bindMatrix);
+        }
+      });
     }
     
     // 保留第一个分块的动画（如果有的话）

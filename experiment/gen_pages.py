@@ -54,7 +54,11 @@ APPS = {
     "tale": {"dir": "EllieTale-WebXR-main", "entry": "index.html", "scene": "html/Beach.html", "lib": "lib"},
     "hallo": {"dir": "hallovreen-master", "entry": "index.html", "scene": "index.html", "lib": "mylib"},
     "mus": {"dir": "Virtual-Reality-Museum-master", "entry": "index.html", "scene": "index.html", "lib": "mylib"},
-    # Controlled workload from make_heavy_mus.py (same chunk plan as mus); skipped until built.
+    # Remade workloads (experiment/make_heavy_mus.py, experiment/heavy/build_variant.py); skipped until built.
+    "taleheavy": {"dir": "EllieTale-WebXR-heavy", "entry": "index.html", "scene": "html/Beach.html", "lib": "lib",
+                  "optional": True},
+    "halloheavy": {"dir": "hallovreen-heavy", "entry": "index.html", "scene": "index.html", "lib": "mylib",
+                   "optional": True},
     "musheavy": {"dir": "Virtual-Reality-Museum-heavy", "entry": "index.html", "scene": "index.html", "lib": "mylib",
                  "optional": True},
 }
@@ -66,7 +70,8 @@ PROFILES = ["4g_20", "4g_30", "4g_50"]
 # Chunk profile used by the follow-up experiments (levels, stress): the best
 # configuration per application in the paper (Table chunk-maxft). Update it after
 # the main session if the rerun selects a different one, then regenerate.
-BEST_PROFILE = {"tale": "4g_50", "hallo": "4g_30", "mus": "4g_20", "musheavy": "4g_20"}
+BEST_PROFILE = {"tale": "4g_50", "hallo": "4g_30", "mus": "4g_20", "musheavy": "4g_30", "taleheavy": "4g_50",
+                "halloheavy": "4g_30"}
 
 MOTIONS = {
     "static": None,
