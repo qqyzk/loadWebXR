@@ -56,7 +56,7 @@ APPS = {
     "mus": {"dir": "Virtual-Reality-Museum-master", "entry": "index.html", "scene": "index.html", "lib": "mylib"},
     # Controlled workload from make_heavy_mus.py (same chunk plan as mus); skipped until built.
     "musheavy": {"dir": "Virtual-Reality-Museum-heavy", "entry": "index.html", "scene": "index.html", "lib": "mylib",
-                 "chunk_app": "mus", "optional": True},
+                 "optional": True},
 }
 
 # Chunk profiles 4g_20/30/50 are the paper's #120/#130/#150 (Pixel 6, Fast 4G);
