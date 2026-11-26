@@ -107,7 +107,7 @@ export async function openBrowser ({ target, port, chrome, headful, viewport, ti
   bringChromeToFront();
   adb('forward tcp:9222 localabstract:chrome_devtools_remote');
   adb(`reverse tcp:${port} tcp:${port}`);
-  try { adb('shell svc power stayon usb'); } catch { /* optional */ }
+  try { adb('shell svc power stayon true'); } catch { /* optional */ }
   for (let attempt = 1; ; attempt++) {
     bringChromeToFront();
     await new Promise(r => setTimeout(r, 2000));
