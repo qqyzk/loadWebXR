@@ -91,11 +91,15 @@ export function viewportFromString (text) {
   return { ...MOBILE_VIEWPORT, width, height };
 }
 
-export async function openBrowser ({ target, port, chrome, headful, viewport }) {
+export async function openBrowser ({ target, port, chrome, headful, viewport, timeout }) {
+  // waitForFunction waits on a single CDP call, which puppeteer cuts off after
+  // protocolTimeout (default 180 s) -- keep it above the run timeout.
+  const protocolTimeout = ((timeout || 300) + 120) * 1000;
   if (target === 'desktop') {
     return puppeteer.launch({
       executablePath: chrome,
       headless: !headful,
+      protocolTimeout,
       defaultViewport: viewportFromString(viewport),
       args: ['--use-angle=metal', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
     });
@@ -109,7 +113,7 @@ export async function openBrowser ({ target, port, chrome, headful, viewport }) 
     await new Promise(r => setTimeout(r, 2000));
     try {
       const browser = await withTimeout(
-        puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null }), 60000, 'connecting to Chrome');
+        puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null, protocolTimeout }), 60000, 'connecting to Chrome');
       console.log(`[browser] connected to ${await browser.version()} on the phone`);
       return browser;
     } catch (err) {

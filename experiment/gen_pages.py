@@ -71,7 +71,7 @@ PROFILES = ["4g_20", "4g_30", "4g_50"]
 # configuration per application in the paper (Table chunk-maxft). Update it after
 # the main session if the rerun selects a different one, then regenerate.
 BEST_PROFILE = {"tale": "4g_50", "hallo": "4g_30", "mus": "4g_20", "musheavy": "4g_30", "taleheavy": "4g_50",
-                "halloheavy": "4g_30"}
+                "halloheavy": "4g_50"}
 
 MOTIONS = {
     "static": None,

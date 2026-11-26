@@ -36,7 +36,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  EXP_DIR, DEFAULT_CHROME, adb, closeBrowser, loadPages, openBrowser, parseArgs, sleep, startServer, withTimeout
+  EXP_DIR, DEFAULT_CHROME, adb, bringChromeToFront, closeBrowser, loadPages, openBrowser, parseArgs, sleep, startServer, withTimeout
 } from './lib.mjs';
 
 // Chrome DevTools presets (devtools-frontend front_end/core/sdk/NetworkManager.ts).
@@ -66,6 +66,7 @@ const DEFAULTS = {
   settle: 2,
   timeout: 300,
   maxTemp: 38,
+  retries: 1,
   chrome: DEFAULT_CHROME,
   headful: false,
   trace: false,
@@ -141,7 +142,38 @@ async function coolDown (opts, baseTemp) {
 
 // All runs of a session use one tab (no tab switching on the phone): each run
 // navigates it to the experiment page and, afterwards, back to about:blank.
+// Tap the start button and check that the page registered it (exp.startTime is set
+// by the button's capture listener). A tap that Chrome drops leaves the page idle
+// (seen twice on the phone: no frames, no TTFF), so it is retried; the failure is
+// recorded with the button position and a screenshot for diagnosis.
+async function tapStart (tab, opts, diag) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    diag.stage = `tap ${attempt}`;
+    const before = await tab.evaluate(() => {
+      const b = document.getElementById('ttff-start-button');
+      const r = b && b.getBoundingClientRect();
+      return {
+        viewport: [window.innerWidth, window.innerHeight], scrollY: window.scrollY,
+        visibility: document.visibilityState, focus: document.hasFocus(),
+        button: r && { x: r.x, y: r.y, w: r.width, h: r.height, display: getComputedStyle(b).display },
+        top: r && (() => { const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return el && (el.id || el.tagName); })()
+      };
+    });
+    diag.taps.push(before);
+    await tab.click('#ttff-start-button');
+    try {
+      await tab.waitForFunction(() => window.__exp.startTime !== null, { timeout: 5000, polling: 50 });
+      return;
+    } catch {
+      console.log(`[runner] start tap ${attempt} not registered: ${JSON.stringify(before)}`);
+      await tab.screenshot({ path: opts.traceFile.replace(/\.trace\.json$/, `.tap${attempt}.png`) }).catch(() => {});
+    }
+  }
+  throw new Error('start tap not registered after 3 taps');
+}
+
 async function runOnce (tab, cdp, page, opts, url) {
+  const diag = { stage: 'setup', taps: [] };
   const consoleErrors = [];
   const onPageError = (err) => consoleErrors.push(`pageerror: ${err.message}`);
   const onConsole = (msg) => { if (msg.type() === 'error') { consoleErrors.push(msg.text()); } };
@@ -155,6 +187,7 @@ async function runOnce (tab, cdp, page, opts, url) {
       : { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 
     const timeout = opts.timeout * 1000;
+    diag.stage = 'load';
     await tab.goto(url, { waitUntil: 'load', timeout });
     // tale fetches its scene (html/Beach*.html) on page load; wait for it.
     const waitScene = page.app.startsWith('tale') && page.set !== 'stages';
@@ -169,7 +202,8 @@ async function runOnce (tab, cdp, page, opts, url) {
       throw new Error(`page reports ${JSON.stringify(pageConfig && { app: pageConfig.app, config: pageConfig.config })}, expected ${page.app}/${page.config}`);
     }
 
-    await tab.click('#ttff-start-button');
+    await tapStart(tab, opts, diag);
+    diag.stage = 'run';
     if (opts.trace) {
       // Trace the 2 s after the first complete frame (a full-run trace is too big for the phone).
       await tab.waitForFunction(() => window.__exp.ttffEndTime !== null, { timeout, polling: 20 });
@@ -183,7 +217,7 @@ async function runOnce (tab, cdp, page, opts, url) {
     }
     await tab.waitForFunction(() => window.__exp.done, { timeout, polling: 250 });
     const exp = await tab.evaluate(() => window.__exp);
-    return { exp, consoleErrors };
+    return { exp, consoleErrors, diag };
   } catch (err) {
     // Keep whatever the page measured so far for diagnosis.
     err.partial = await tab.evaluate(() => {
@@ -192,6 +226,7 @@ async function runOnce (tab, cdp, page, opts, url) {
       return { ...e, page: null, renderTimes: e.renderTimes.length, frames: null, resources: null, visibility: null };
     }).catch(() => null);
     err.consoleErrors = consoleErrors;
+    err.diag = diag;
     throw err;
   } finally {
     tab.off('pageerror', onPageError);
@@ -256,20 +291,32 @@ async function main () {
         cooldownBeforeSec: waitedSec
       };
       const label = `[${i + 1}/${todo.length}] round ${round} ${page.app}/${page.config}`;
-      try {
-        opts.traceFile = file.replace(/\.json$/, '.trace.json');
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        const { exp, consoleErrors } = await runOnce(tab, cdp, page, opts, url);
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, JSON.stringify({ meta, consoleErrors, exp }) + '\n');
-        const eta = ((Date.now() - t0) / (i + 1)) * (todo.length - i - 1) / 60000;
-        const ttff = exp.ttff === null ? 'n/a' : `${exp.ttff.toFixed(0)} ms`;
-        console.log(`${label}: TTFF ${ttff}, frames ${exp.frames ? exp.frames.length : '-'}${exp.timedOut ? ' (timed out)' : ''}, ETA ${eta.toFixed(0)} min`);
-      } catch (err) {
-        console.log(`${label}: FAILED ${err.message}`);
-        fs.appendFileSync(failLog, JSON.stringify({
-          ...meta, error: err.message, consoleErrors: err.consoleErrors || [], partial: err.partial || null
-        }) + '\n');
+      // A failed run is logged and repeated (after a cooldown) up to --retries times.
+      for (let attempt = 1; attempt <= opts.retries + 1; attempt++) {
+        try {
+          opts.traceFile = file.replace(/\.json$/, '.trace.json');
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          meta.attempt = attempt;
+          meta.startedAt = new Date().toISOString();
+          const { exp, consoleErrors, diag } = await runOnce(tab, cdp, page, opts, url);
+          fs.writeFileSync(file, JSON.stringify({ meta, consoleErrors, taps: diag.taps, exp }) + '\n');
+          const eta = ((Date.now() - t0) / (i + 1)) * (todo.length - i - 1) / 60000;
+          const ttff = exp.ttff === null ? 'n/a' : `${exp.ttff.toFixed(0)} ms`;
+          console.log(`${label}: TTFF ${ttff}, frames ${exp.frames ? exp.frames.length : '-'}${exp.timedOut ? ' (timed out)' : ''}${attempt > 1 ? ` (attempt ${attempt})` : ''}, ETA ${eta.toFixed(0)} min`);
+          break;
+        } catch (err) {
+          const stage = err.diag ? err.diag.stage : '?';
+          console.log(`${label}: FAILED at ${stage}: ${err.message}`);
+          fs.appendFileSync(failLog, JSON.stringify({
+            ...meta, stage, taps: err.diag ? err.diag.taps : [], error: err.message,
+            consoleErrors: err.consoleErrors || [], partial: err.partial || null
+          }) + '\n');
+          if (attempt <= opts.retries) {
+            if (opts.target === 'android') { bringChromeToFront(); }
+            waitedSec = await coolDown(opts, baseTemp);
+            meta.cooldownBeforeSec = waitedSec;
+          }
+        }
       }
       if (i < todo.length - 1) { waitedSec = await coolDown(opts, baseTemp); }
     }
