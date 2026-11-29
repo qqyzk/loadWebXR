@@ -265,14 +265,29 @@ async function main () {
   if (opts.dryRun) { todo.forEach((s) => console.log(`  round ${s.round} ${s.page.app}/${s.page.config}`)); return; }
 
   const server = await startServer(opts.port);
-  const browser = await openBrowser(opts);
+  let browser = await openBrowser(opts);
   const browserVersion = await browser.version();
-  // One tab for the whole session; cache disabled for every request.
-  const tab = await withTimeout(browser.newPage(), 30000, 'opening the experiment tab');
-  await tab.goto('about:blank');
-  const cdp = await tab.createCDPSession();
-  await cdp.send('Network.enable');
-  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+  // One tab for the whole session; cache disabled for every request. If the tab
+  // or the connection is lost (e.g. someone touches the phone and closes the
+  // tab), reopen() reconnects and opens a fresh tab before the next attempt.
+  let tab, cdp;
+  const openTab = async () => {
+    tab = await withTimeout(browser.newPage(), 30000, 'opening the experiment tab');
+    await tab.goto('about:blank');
+    cdp = await tab.createCDPSession();
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+  };
+  const reopen = async () => {
+    await tab.close().catch(() => {});
+    if (!browser.connected) {
+      await closeBrowser(browser, opts.target).catch(() => {});
+      browser = await openBrowser(opts);
+    }
+    await openTab();
+    console.log('[runner] experiment tab reopened');
+  };
+  await openTab();
   const baseTemp = opts.target === 'android' ? batteryTemp() : null;
   if (baseTemp !== null) { console.log(`[runner] battery ${baseTemp} C at session start; runs start below ${Math.min(opts.maxTemp, baseTemp + opts.tempMargin).toFixed(1)} C`); }
   let waitedSec = null;
@@ -314,6 +329,9 @@ async function main () {
             ...meta, stage, taps: err.diag ? err.diag.taps : [], error: err.message,
             consoleErrors: err.consoleErrors || [], partial: err.partial || null
           }) + '\n');
+          if (tab.isClosed() || !browser.connected || /closed|detached/i.test(err.message)) {
+            await reopen().catch((e) => console.log(`[runner] reopening the tab failed: ${e.message}`));
+          }
           if (attempt <= opts.retries) {
             if (opts.target === 'android') { bringChromeToFront(); }
             waitedSec = await coolDown(opts, baseTemp);
