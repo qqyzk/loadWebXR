@@ -113,7 +113,8 @@ export async function openBrowser ({ target, port, chrome, headful, viewport, ti
     await new Promise(r => setTimeout(r, 2000));
     try {
       const browser = await withTimeout(
-        puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null, protocolTimeout }), 60000, 'connecting to Chrome');
+        puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null, protocolTimeout, targetFilter: realTarget }),
+        60000, 'connecting to Chrome');
       console.log(`[browser] connected to ${await browser.version()} on the phone`);
       return browser;
     } catch (err) {
@@ -121,6 +122,14 @@ export async function openBrowser ({ target, port, chrome, headful, viewport, ti
       console.log(`[browser] ${err.message}; retrying`);
     }
   }
+}
+
+// Chrome on Android sometimes also lists a tab as a 'page' target with a numeric
+// id and no browser context; it never attaches, and puppeteer.connect waits for
+// it forever. The real page target of that tab is listed separately.
+function realTarget (target) {
+  const info = target._getTargetInfo();
+  return !(info.type === 'page' && !info.browserContextId);
 }
 
 // Android suspends Chrome in the background (CDP calls then hang), so make sure

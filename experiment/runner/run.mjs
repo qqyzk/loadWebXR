@@ -42,8 +42,11 @@ import {
 // Chrome DevTools presets (devtools-frontend front_end/core/sdk/NetworkManager.ts).
 // Throughput in bytes/s, latency in ms; passed to Network.emulateNetworkConditions
 // exactly as DevTools does.
+// 5g is the paper's custom profile (100 Mbps down, 50 Mbps up, 10 ms), which
+// DevTools applies without the preset latency/throughput adjustment factors.
 const NETWORKS = {
   none: null,
+  '5g': { latency: 10, downloadThroughput: 100 * 1000 * 1000 / 8, uploadThroughput: 50 * 1000 * 1000 / 8 },
   fast4g: { latency: 60 * 2.75, downloadThroughput: 9 * 1000 * 1000 / 8 * 0.9, uploadThroughput: 1.5 * 1000 * 1000 / 8 * 0.9, connectionType: 'cellular4g' },
   slow4g: { latency: 150 * 3.75, downloadThroughput: 1.6 * 1000 * 1000 / 8 * 0.9, uploadThroughput: 750 * 1000 / 8 * 0.9, connectionType: 'cellular3g' },
   '3g': { latency: 400 * 5, downloadThroughput: 500 * 1000 / 8 * 0.8, uploadThroughput: 500 * 1000 / 8 * 0.8, connectionType: 'cellular3g' }
