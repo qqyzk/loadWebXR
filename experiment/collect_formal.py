@@ -23,6 +23,10 @@ APPS = [  # session app key, paper abbreviation, Chinese name
     ("musheavy", "VM", "Virtual Museum"),
 ]
 SESSION = "pixel6-{}-fast4g"
+# Cross-network round (baseline, final PrismLoader, pl-none); Fast 4G comes from the main sessions.
+NETS = [("5g", "5G"), ("fast4g", "Fast 4G"), ("slow4g", "Slow 4G"), ("3g", "3G"), ("wifi", "Local Wifi")]
+# Paper's current Heterogeneity rows for Pixel 6 + Chrome (Local Wifi, 3 runs): baseline/PL TTFF (s), Unthrottled/PL MaxFT (ms)
+OLD_HETERO = {"taleheavy": (6.55, 1.74, 82.7, 40.7), "halloheavy": (3.47, 2.48, 79.2, 44.4), "musheavy": (34.99, 17.64, 74.7, 35.6)}
 PROFILES = [("4g_20", "#120"), ("4g_30", "#130"), ("4g_50", "#150")]
 NAMES = {
     "baseline": "基线（全部加载后渲染）",
@@ -41,6 +45,20 @@ SMOOTH = [("max_ft", "MaxFT (ms)"), ("top3_ft", "Top3-FT (ms)"), ("ftsd", "FTSD 
 def load(app: str) -> dict:
     path = EXP_DIR / "results" / SESSION.format(app) / "summary.csv"
     return {r["config"]: r for r in csv.DictReader(path.open(encoding="utf-8"))}
+
+
+def load_net(app: str, net: str) -> dict | None:
+    path = EXP_DIR / "results" / f"pixel6-{app}-{net}" / "summary.csv"
+    if not path.exists():
+        return None
+    return {r["config"]: r for r in csv.DictReader(path.open(encoding="utf-8"))}
+
+
+def gain(old: float | None, new: float | None) -> str:
+    """Relative change of new vs old, e.g. −77% or +15%."""
+    if not old or new is None:
+        return "–"
+    return f"{(new / old - 1) * 100:+.0f}%".replace("-", "−")
 
 
 def num(row: dict, key: str) -> float | None:
@@ -152,18 +170,84 @@ def main() -> None:
     w("- 去预算有时比都去掉还略差（ET）：没有帧预算时，分块只增加处理和合并的开销。")
     w("- P99：VM 和 ET 中 PrismLoader 比对照组高 1–4 ms，HW 中最低。预算调度把工作分摊到更多帧，单帧略长，但没有长卡顿。")
 
+    nets = {(app, net): load_net(app, net) for app, _, _ in APPS for net, _ in NETS}
+    w("\n## 6. 跨网络（5G、Fast 4G、Slow 4G、3G、Local Wifi）\n")
+    w("对应论文 Fig. `fig:loadreal`（5 种网络 TTFF）和 Table `tbl:smoothness-network`（跨网络流畅度）。每种网络只测 3 个配置：基线、PrismLoader（第 1 节定下的最终分块方案）、都去掉（论文的 Unthrottled），各 10 次。"
+      "Fast 4G 直接取上面的正式会话；其余网络是单独的会话（`code/experiment/results/pixel6-<app>-<网络>/`），条件与 Fast 4G 相同（同一手机、Chrome 前台、清缓存、打乱顺序、冷却 30 s）。"
+      "5G 是论文的自定义参数（100/50 Mbps，10 ms），Slow 4G、3G 是 DevTools 预设；Local Wifi 不限速，手机通过局域网直接访问电脑（不经 USB 转发）。\n")
+    w("### 6.1 TTFF（s，均值 ± 标准差）\n")
+    w("| 网络 | 应用 | 基线 | PrismLoader | 相对基线 | 都去掉 | 次数 |")
+    w("|---|---|---|---|---|---|---|")
+    for net, nname in NETS:
+        for app, abbr, _ in APPS:
+            rows = nets[(app, net)]
+            pl = f"pl-{best[app]}"
+            if not rows or pl not in rows or "baseline" not in rows:
+                w(f"| {nname} | {abbr} | 未完成 | | | | |")
+                continue
+            b, r = num(rows["baseline"], "ttff_ms_mean"), num(rows[pl], "ttff_ms_mean")
+            n = "/".join(rows[c]["n"] for c in ("baseline", pl, "pl-none") if c in rows)
+            w(f"| {nname} | {abbr} | {ms(rows['baseline'], 'ttff_ms', 1e-3, 2)} | {ms(rows[pl], 'ttff_ms', 1e-3, 2)} | {gain(b, r)} | "
+              f"{ms(rows['pl-none'], 'ttff_ms', 1e-3, 2) if 'pl-none' in rows else '–'} | {n} |")
+    w("\n### 6.2 加载阶段流畅度：PrismLoader 对比都去掉（Unthrottled）\n")
+    w("| 网络 | 应用 | 加载阶段帧数 | MaxFT PL / 都去掉 (ms) | 降低 | FTSD PL / 都去掉 (ms) | 降低 | Top3-FT PL / 都去掉 (ms) | 降低 |")
+    w("|---|---|---|---|---|---|---|---|---|")
+    avg = {}
+    for net, nname in NETS:
+        for app, abbr, _ in APPS:
+            rows = nets[(app, net)]
+            pl = f"pl-{best[app]}"
+            if not rows or pl not in rows or "pl-none" not in rows:
+                w(f"| {nname} | {abbr} | 未完成 | | | | | | |")
+                continue
+            cells = [f"{num(rows[pl], 'n_frames_mean'):.0f}"]
+            for k in ("max_ft", "ftsd", "top3_ft"):
+                a, c = num(rows["pl-none"], f"{k}_mean"), num(rows[pl], f"{k}_mean")
+                cells += [f"{ms(rows[pl], k, std=False)} / {ms(rows['pl-none'], k, std=False)}", gain(a, c)]
+                if a and c is not None:
+                    avg.setdefault((net, k), []).append((1 - c / a) * 100)
+            w(f"| {nname} | {abbr} | " + " | ".join(cells) + " |")
+    w("\n### 6.3 三个应用平均的相对改善（论文 `tbl:smoothness-network` 的格式，PrismLoader 相对都去掉）\n")
+    w("| 网络 | FTSD (%) | MaxFT (%) | Top3-FT (%) |")
+    w("|---|---|---|---|")
+    for net, nname in NETS:
+        vals = [avg.get((net, k)) for k in ("ftsd", "max_ft", "top3_ft")]
+        w(f"| {nname} | " + " | ".join(f"{sum(v) / len(v):.1f}" if v and len(v) == len(APPS) else "未完成" for v in vals) + " |")
+    w("\n加载阶段帧数：首帧之后、全部加载完之前的帧数（PrismLoader 一组的均值）。网络越快，这段越短；5G 和 Local Wifi 下只有几十到一百多帧，流畅度指标的样本较少。\n")
+
+    w("## 7. Heterogeneity 中 Pixel 6 + Chrome 一行（Local Wifi）新旧对照\n")
+    w("论文 Heterogeneity 两张表的 Pixel 6 + Chrome 行用的是 Local Wifi 数据（旧值为 3 次运行）。这里对照新测的 Local Wifi 结果，用来判断其他设备（Firefox、iPhone 12、Nova 3）的旧数据能否保留。\n")
+    w("| 应用 | 旧 TTFF 基线 / PL (s) | 旧降低 | 新 TTFF 基线 / PL (s) | 新降低 | 旧 MaxFT Unthrottled / PL (ms) | 旧降低 | 新 MaxFT 都去掉 / PL (ms) | 新降低 |")
+    w("|---|---|---|---|---|---|---|---|---|")
+    for app, abbr, _ in APPS:
+        ob, op, ou, opm = OLD_HETERO[app]
+        rows = nets[(app, "wifi")]
+        pl = f"pl-{best[app]}"
+        old_cells = f"{ob:.2f} / {op:.2f} | {gain(ob, op)}"
+        old_ft = f"{ou:.1f} / {opm:.1f} | {gain(ou, opm)}"
+        if not rows or pl not in rows or "pl-none" not in rows or "baseline" not in rows:
+            w(f"| {abbr} | {old_cells} | 未完成 | | {old_ft} | 未完成 | |")
+            continue
+        nb, npl = num(rows["baseline"], "ttff_ms_mean") / 1000, num(rows[pl], "ttff_ms_mean") / 1000
+        nu, npm = num(rows["pl-none"], "max_ft_mean"), num(rows[pl], "max_ft_mean")
+        w(f"| {abbr} | {old_cells} | {nb:.2f} / {npl:.2f} | {gain(nb, npl)} | {old_ft} | {nu:.1f} / {npm:.1f} | {gain(nu, npm)} |")
+    w("")
+
     (OUT_DIR / "正式实验结果.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
     keys = ["n", "ttff_ms", "load_ms", "n_frames", "ftsd", "max_ft", "top3_ft", "p99_ft", "low1_fps", "missed_ratio"]
     with (OUT_DIR / "正式实验结果.csv").open("w", newline="", encoding="utf-8-sig") as fh:
         out = csv.writer(fh)
-        head = ["app", "abbr", "config", "name", "final"]
+        head = ["network", "app", "abbr", "config", "name", "final"]
         for k in keys[1:]:
             head += [f"{k}_{s}" for s in ("mean", "std", "median", "ci95")]
-        out.writerow(head[:5] + ["n"] + head[5:])
-        for app, abbr, _ in APPS:
-            for c, r in data[app].items():
-                row = [app, abbr, c, NAMES.get(c, c), "yes" if c == f"pl-{best[app]}" else ""]
+        out.writerow(head[:6] + ["n"] + head[6:])
+        sets = [("fast4g", app, abbr, data[app]) for app, abbr, _ in APPS]
+        sets += [(net, app, abbr, nets[(app, net)]) for net, _ in NETS if net != "fast4g"
+                 for app, abbr, _ in APPS if nets[(app, net)]]
+        for net, app, abbr, rows in sets:
+            for c, r in rows.items():
+                row = [net, app, abbr, c, NAMES.get(c, c), "yes" if c == f"pl-{best[app]}" else ""]
                 row.append(r["n"])
                 for k in keys[1:]:
                     row += [r.get(f"{k}_{s}", "") for s in ("mean", "std", "median", "ci95")]
