@@ -214,6 +214,12 @@ def main() -> None:
         vals = [avg.get((net, k)) for k in ("ftsd", "max_ft", "top3_ft")]
         w(f"| {nname} | " + " | ".join(f"{sum(v) / len(v):.1f}" if v and len(v) == len(APPS) else "未完成" for v in vals) + " |")
     w("\n加载阶段帧数：首帧之后、全部加载完之前的帧数（PrismLoader 一组的均值）。网络越快，这段越短；5G 和 Local Wifi 下只有几十到一百多帧，流畅度指标的样本较少。\n")
+    w("Local Wifi 的 TTFF 波动大，不能和限速网络同样看待：")
+    w("- 手机和电脑都通过无线连到家用路由器，不限速。按逐资源的下载记录算，HW 同一配置每次的下载吞吐在 9–150 Mbps 之间变化，单次 TTFF 在 0.5–4.2 s 之间。")
+    w("- 应用全部资源在 1–3 s 内就下载完，首帧能省下的下载时间本来就少，容易被吞吐波动盖过。HW 的 P1 数据占比最大，所以 PrismLoader 在这里没有赢（+18%，差值在一个标准差之内）。")
+    w("- PrismLoader 和都去掉加载 P1 的方式完全相同，ET 中两者的 TTFF 仍差 0.4 s（1.13 vs 0.71），说明这里的差异主要来自网络噪声。")
+    w("- 流畅度不受影响：ET、VM 的 MaxFT 仍降低 60% 以上；HW 加载阶段只有约 50 帧，改善很小。")
+    w("- 原论文的 Local Wifi 数据也是同样的接法，只跑了 3 次。\n")
 
     w("## 7. Heterogeneity 中 Pixel 6 + Chrome 一行（Local Wifi）新旧对照\n")
     w("论文 Heterogeneity 两张表的 Pixel 6 + Chrome 行用的是 Local Wifi 数据（旧值为 3 次运行）。这里对照新测的 Local Wifi 结果，用来判断其他设备（Firefox、iPhone 12、Nova 3）的旧数据能否保留。\n")
