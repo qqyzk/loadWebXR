@@ -24,7 +24,9 @@ APPS = [  # session app key, paper abbreviation, Chinese name
 ]
 SESSION = "pixel6-{}-fast4g"
 # Cross-network round (baseline, final PrismLoader, pl-none); Fast 4G comes from the main sessions.
-NETS = [("5g", "5G"), ("fast4g", "Fast 4G"), ("slow4g", "Slow 4G"), ("3g", "3G"), ("wifi", "Local Wifi")]
+NETS = [("5g", "5G"), ("fast4g", "Fast 4G"), ("slow4g", "Slow 4G"), ("3g", "3G"), ("usb", "不限速（USB）")]
+# Real Wi-Fi round (kept for reference only; too noisy, replaced by the unthrottled USB round)
+WIFI = ("wifi", "真实 Wi-Fi")
 # Paper's current Heterogeneity rows for Pixel 6 + Chrome (Local Wifi, 3 runs): baseline/PL TTFF (s), Unthrottled/PL MaxFT (ms)
 OLD_HETERO = {"taleheavy": (6.55, 1.74, 82.7, 40.7), "halloheavy": (3.47, 2.48, 79.2, 44.4), "musheavy": (34.99, 17.64, 74.7, 35.6)}
 PROFILES = [("4g_20", "#120"), ("4g_30", "#130"), ("4g_50", "#150")]
@@ -171,10 +173,10 @@ def main() -> None:
     w("- P99：VM 和 ET 中 PrismLoader 比对照组高 1–4 ms，HW 中最低。预算调度把工作分摊到更多帧，单帧略长，但没有长卡顿。")
 
     nets = {(app, net): load_net(app, net) for app, _, _ in APPS for net, _ in NETS}
-    w("\n## 6. 跨网络（5G、Fast 4G、Slow 4G、3G、Local Wifi）\n")
+    w("\n## 6. 跨网络（5G、Fast 4G、Slow 4G、3G、不限速）\n")
     w("对应论文 Fig. `fig:loadreal`（5 种网络 TTFF）和 Table `tbl:smoothness-network`（跨网络流畅度）。每种网络只测 3 个配置：基线、PrismLoader（第 1 节定下的最终分块方案）、都去掉（论文的 Unthrottled），各 10 次。"
       "Fast 4G 直接取上面的正式会话；其余网络是单独的会话（`code/experiment/results/pixel6-<app>-<网络>/`），条件与 Fast 4G 相同（同一手机、Chrome 前台、清缓存、打乱顺序、冷却 30 s）。"
-      "5G 是论文的自定义参数（100/50 Mbps，10 ms），Slow 4G、3G 是 DevTools 预设；Local Wifi 不限速，手机通过局域网直接访问电脑（不经 USB 转发）。\n")
+      "5G 是论文的自定义参数（100/50 Mbps，10 ms），Slow 4G、3G 是 DevTools 预设；不限速 = 不做网络限速，手机经 USB 转发（adb reverse）访问电脑，和其他网络走同一条连接，替代论文原来的 Local Wifi（真实 Wi-Fi 波动太大，见 6.4）。\n")
     w("### 6.1 TTFF（s，均值 ± 标准差）\n")
     w("| 网络 | 应用 | 基线 | PrismLoader | 相对基线 | 都去掉 | 次数 |")
     w("|---|---|---|---|---|---|---|")
@@ -213,21 +215,30 @@ def main() -> None:
     for net, nname in NETS:
         vals = [avg.get((net, k)) for k in ("ftsd", "max_ft", "top3_ft")]
         w(f"| {nname} | " + " | ".join(f"{sum(v) / len(v):.1f}" if v and len(v) == len(APPS) else "未完成" for v in vals) + " |")
-    w("\n加载阶段帧数：首帧之后、全部加载完之前的帧数（PrismLoader 一组的均值）。网络越快，这段越短；5G 和 Local Wifi 下只有几十到一百多帧，流畅度指标的样本较少。\n")
-    w("Local Wifi 的 TTFF 波动大，不能和限速网络同样看待：")
-    w("- 手机和电脑都通过无线连到家用路由器，不限速。按逐资源的下载记录算，HW 同一配置每次的下载吞吐在 9–150 Mbps 之间变化，单次 TTFF 在 0.5–4.2 s 之间。")
-    w("- 应用全部资源在 1–3 s 内就下载完，首帧能省下的下载时间本来就少，容易被吞吐波动盖过。HW 的 P1 数据占比最大，所以 PrismLoader 在这里没有赢（+18%，差值在一个标准差之内）。")
-    w("- PrismLoader 和都去掉加载 P1 的方式完全相同，ET 中两者的 TTFF 仍差 0.4 s（1.13 vs 0.71），说明这里的差异主要来自网络噪声。")
-    w("- 流畅度不受影响：ET、VM 的 MaxFT 仍降低 60% 以上；HW 加载阶段只有约 50 帧，改善很小。")
-    w("- 原论文的 Local Wifi 数据也是同样的接法，只跑了 3 次。\n")
+    w("\n加载阶段帧数：首帧之后、全部加载完之前的帧数（PrismLoader 一组的均值）。网络越快，这段越短；5G 和不限速下只有几十到一百多帧，流畅度指标的样本较少。\n")
+    w("### 6.4 真实 Wi-Fi（只作参考，不用于论文）\n")
+    w("第一次按论文原来的接法测 Local Wifi：手机和电脑都无线连到家用路由器，不限速。结果波动太大，改用上面的 USB 不限速。")
+    w("- 按逐资源的下载记录算，HW 同一配置每次的下载吞吐在 9–150 Mbps 之间变化，单次 TTFF 在 0.5–4.2 s 之间。")
+    w("- PrismLoader 和都去掉加载 P1 的方式完全相同，ET 中两者的 TTFF 仍差 0.4 s，差异主要来自网络噪声。\n")
+    w("| 应用 | TTFF 基线 (s) | TTFF PrismLoader (s) | 相对基线 | MaxFT 都去掉 / PL (ms) |")
+    w("|---|---|---|---|---|")
+    for app, abbr, _ in APPS:
+        rows = load_net(app, WIFI[0])
+        pl = f"pl-{best[app]}"
+        if not rows:
+            continue
+        b, r = num(rows["baseline"], "ttff_ms_mean"), num(rows[pl], "ttff_ms_mean")
+        w(f"| {abbr} | {ms(rows['baseline'], 'ttff_ms', 1e-3, 2)} | {ms(rows[pl], 'ttff_ms', 1e-3, 2)} | {gain(b, r)} | "
+          f"{ms(rows['pl-none'], 'max_ft', std=False)} / {ms(rows[pl], 'max_ft', std=False)} |")
+    w("")
 
-    w("## 7. Heterogeneity 中 Pixel 6 + Chrome 一行（Local Wifi）新旧对照\n")
-    w("论文 Heterogeneity 两张表的 Pixel 6 + Chrome 行用的是 Local Wifi 数据（旧值为 3 次运行）。这里对照新测的 Local Wifi 结果，用来判断其他设备（Firefox、iPhone 12、Nova 3）的旧数据能否保留。\n")
+    w("## 7. Heterogeneity 中 Pixel 6 + Chrome 一行新旧对照\n")
+    w("论文 Heterogeneity 两张表的 Pixel 6 + Chrome 行用的是 Local Wifi 数据（旧值为 3 次运行）。这里对照新测的不限速（USB）结果，用来判断其他设备（Firefox、iPhone 12、Nova 3）的旧数据能否保留。\n")
     w("| 应用 | 旧 TTFF 基线 / PL (s) | 旧降低 | 新 TTFF 基线 / PL (s) | 新降低 | 旧 MaxFT Unthrottled / PL (ms) | 旧降低 | 新 MaxFT 都去掉 / PL (ms) | 新降低 |")
     w("|---|---|---|---|---|---|---|---|---|")
     for app, abbr, _ in APPS:
         ob, op, ou, opm = OLD_HETERO[app]
-        rows = nets[(app, "wifi")]
+        rows = nets[(app, "usb")]
         pl = f"pl-{best[app]}"
         old_cells = f"{ob:.2f} / {op:.2f} | {gain(ob, op)}"
         old_ft = f"{ou:.1f} / {opm:.1f} | {gain(ou, opm)}"
@@ -251,6 +262,7 @@ def main() -> None:
         sets = [("fast4g", app, abbr, data[app]) for app, abbr, _ in APPS]
         sets += [(net, app, abbr, nets[(app, net)]) for net, _ in NETS if net != "fast4g"
                  for app, abbr, _ in APPS if nets[(app, net)]]
+        sets += [(WIFI[0], app, abbr, load_net(app, WIFI[0])) for app, abbr, _ in APPS if load_net(app, WIFI[0])]
         for net, app, abbr, rows in sets:
             for c, r in rows.items():
                 row = [net, app, abbr, c, NAMES.get(c, c), "yes" if c == f"pl-{best[app]}" else ""]
