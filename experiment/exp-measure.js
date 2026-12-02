@@ -255,8 +255,17 @@
     if (CONFIG.visibility) { tracker = createTracker(scene); }
 
     scene.addEventListener('render', function () {
-      if (exp.done || exp.renderTimes.length >= MAX_RENDER_SAMPLES) { return; }
+      if (exp.done) { return; }
       var t = now();
+      // TTFF must still be detected after the sample cap: on slow networks a
+      // loader that renders while loading (e.g. VM baseline on 3G) passes
+      // MAX_RENDER_SAMPLES frames long before P1 is loaded.
+      if (exp.p1LoadedTime !== null && exp.ttffEndTime === null) {
+        exp.ttffEndTime = t;
+        exp.ttff = t - exp.startTime;
+        log('TTFF', exp.ttff.toFixed(1), 'ms');
+      }
+      if (exp.renderTimes.length >= MAX_RENDER_SAMPLES) { return; }
       exp.renderTimes.push(t);
       if (exp.renderTimes.length === 1) {
         var cam = scene.camera;
@@ -264,11 +273,6 @@
         exp.viewportAtFirstFrame = [window.innerWidth, window.innerHeight];
         exp.cameraAspect = cam ? cam.aspect : null;
         exp.canvasSize = canvas ? [canvas.width, canvas.height] : null;
-      }
-      if (exp.p1LoadedTime !== null && exp.ttffEndTime === null) {
-        exp.ttffEndTime = t;
-        exp.ttff = t - exp.startTime;
-        log('TTFF', exp.ttff.toFixed(1), 'ms');
       }
     });
     scene.addEventListener('all-assets-loaded', function () {
